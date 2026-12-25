@@ -1,0 +1,4 @@
+[
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDu1enYuAXV9N5idqjC4J6P3+Oc06e0hQ5mYDThPEkft fangluo@MacBookPro"
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJCIynBBHA+dAqKCePbS99PojBF+qT9L4z+HR7vr8Pgu claw@claw.local"
+]

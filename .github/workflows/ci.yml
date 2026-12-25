@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  flake-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v30
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            # Upstream proxmox-nixos cache: PVE builds are expensive.
+            extra-substituters = https://cache.saumon.network/proxmox-nixos
+            extra-trusted-public-keys = proxmox-nixos:D9RYSWpQQC/msZUWphOY2I5RLH5Dd6yQcaHIuug7dWM=
+      - name: flake check (eval + lint)
+        run: nix flake check --no-build
+      - name: shellcheck lib scripts
+        run: nix run nixpkgs#shellcheck -- lib/*.sh
+
+  eval-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v30
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            extra-substituters = https://cache.saumon.network/proxmox-nixos
+            extra-trusted-public-keys = proxmox-nixos:D9RYSWpQQC/msZUWphOY2I5RLH5Dd6yQcaHIuug7dWM=
+      - name: build installer ISO derivation
+        run: nix build .#packages.x86_64-linux.installer-iso
+      # Build only — never switch. Cutover is human-run (runbooks/migration.md).
+      - name: build pve-00 toplevel
+        run: nix build .#nixosConfigurations.pve-00.config.system.build.toplevel
+      - name: build yesod toplevel
+        run: nix build .#nixosConfigurations.yesod.config.system.build.toplevel

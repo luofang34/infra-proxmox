@@ -1,12 +1,67 @@
 # infra-proxmox
 
-Small bash scripts that wrap `qm` / `pvesm` to create and destroy QEMU VMs on a Proxmox host from a single env file.
+Private deployment repository for the Proxmox hypervisor fleet. Two concerns
+live here:
 
-The VM layout is opinionated: UEFI (OVMF) + q35, virtio-scsi-single, a system disk and a `/nix` disk on local storage, and a `/work` disk on an NFS storage — i.e. shaped for a NixOS guest, though nothing in the scripts is NixOS-specific.
+1. **Declarative hypervisor host config** (`hosts/`, `flake.nix`) — the node
+   itself as Proxmox-on-NixOS: networking, storage, kernel/IOMMU, and PCI
+   passthrough. Consumes the public, reusable modules from our fork of
+   [SaumonNet/proxmox-nixos](https://github.com/SaumonNet/proxmox-nixos)
+   (`github:luofang34/proxmox-nixos`) as a flake input; fixes we hit get
+   PR'd back upstream. This mirrors the `infra-auth` ↔ `nixos-infra-auth`
+   public/private split.
+2. **VM lifecycle tooling** (`lib/`) — bash wrappers over `qm` / `pvesm` to
+   create and destroy guests from an env file (documented below).
+
+> ⚠️ proxmox-nixos is upstream-experimental and not advised for production.
+> No host has been migrated yet — see `runbooks/migration.md` for the plan.
+
+## What's where
+
+| Concern | Where |
+|---|---|
+| Public reusable modules (incl. `pci-mapping` & `access-control`) | fork: `github:luofang34/proxmox-nixos` |
+| Shared SSH public keys (installer + all hosts) | `local/ssh-keys.nix` |
+| Installer ISO & shared host baseline | `modules/installer.nix`, `modules/host-common.nix` |
+| Hypervisor host configs | `hosts/pve-00/` (new node template), `hosts/yesod/` |
+| Per-node site facts & OIDC declarations | `proxmox/<node>.env`, `proxmox/oidc-sokoly-*.env` |
+| Architecture (AuthN/AuthZ, NetBird, isolation, bootstrap) | `docs/architecture.md` |
+| Secrets (sops-encrypted) | `secrets/` |
+| Operator runbooks | `runbooks/` |
+| Fix the live `iommugroup` drift on stock PVE today | `lib/resync-pci-mapping.sh` |
+| VM lifecycle & OIDC scripts | `lib/{create,destroy}-qemu-vm.sh`, `run-one-shot-on-vm.sh`, `apply-oidc-realm.sh`, `install-vm.sh` |
+
+## Layout
+
+```
+flake.nix             env-driven nixosConfigurations + installer-iso (nixos-26.11)
+local/ssh-keys.nix    operator SSH public keys baked into installer + all hosts
+modules/              installer.nix (live ISO + pve-hw-inspect), host-common.nix
+hosts/<node>/         per-node host config: networking, storage, passthrough, hardware
+proxmox/              <node>.env site facts + oidc-*.env declarations
+docs/architecture.md  AuthN/AuthZ blessings, NetBird, nftables isolation, bootstrap
+secrets/              sops-nix; never plaintext
+runbooks/             migration, pci-mapping-self-heal, rollback
+lib/                  VM lifecycle, OIDC reconciler, resync-pci-mapping.sh
+```
+
+Build the initial installer ISO (on `x86_64-linux` or via `.github/workflows/build-iso.yml`):
+
+```sh
+nix build .#packages.x86_64-linux.installer-iso
+```
 
 ## Status
 
 Experimental, built primarily for the author's own deployment. Contributions and audit are welcome; no promises about stability, API compatibility, or support.
+
+---
+
+## VM lifecycle scripts
+
+Small bash scripts that wrap `qm` / `pvesm` to create and destroy QEMU VMs on a Proxmox host from a single env file.
+
+The VM layout is opinionated: UEFI (OVMF) + q35, virtio-scsi-single, a system disk and a `/nix` disk on local storage, and a `/work` disk on an NFS storage — i.e. shaped for a NixOS guest, though nothing in the scripts is NixOS-specific.
 
 ## Requirements
 
