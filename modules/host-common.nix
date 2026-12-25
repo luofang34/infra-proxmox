@@ -55,6 +55,8 @@ let
   hasTenantBridges = netCfg.tenantBridges != { };
 in
 {
+  imports = [ ./auth-backup-mirror.nix ];
+
   options.local.proxmox = {
     sokolyAuth = {
       enable = lib.mkEnableOption "unified auth.sokoly.systems OIDC + 3-tier RBAC";

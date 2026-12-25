@@ -98,3 +98,19 @@ closures directly.
 7. Enroll the node in NetBird (`netbird up`), update `infra-auth-sokoly/clients.nix`
    with the node's exact `https://<origin>:8006` redirect URI, and verify OIDC
    login against `auth-staging.sokoly.systems` before switching to production.
+
+---
+
+## 4. Off-AWS Backup Mirror for `auth.sokoly.systems`
+
+Rauthy's primary host runs on AWS EC2 with client-side encrypted (`ENC_KEYS`)
+daily S3 backups. To avoid single-cloud risk without introducing a fragile
+2-node Raft quorum, `modules/auth-backup-mirror.nix` mirrors the S3 backup
+bucket onto the hypervisor:
+
+- Pulls via a **read-only** IAM user (`infra-auth-backup-mirror-<env>`:
+  `s3:ListBucket` + `s3:GetObject` only — no write/delete access to AWS).
+- Append-only by default (`deleteRemoved = false`) so S3 deletions cannot wipe
+  the local mirror.
+- Backups stay encrypted under Rauthy's `ENC_KEYS` (keep an offline copy of
+  the operator `age` private key).

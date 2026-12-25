@@ -50,4 +50,12 @@
     ];
     tenantBridges = { };
   };
+
+  # Off-AWS encrypted mirror of auth.sokoly.systems S3 backups (read-only IAM
+  # user `infra-auth-backup-mirror-<env>`). Enable once sops secrets are wired:
+  # local.proxmox.authBackupMirror = {
+  #   enable = true;
+  #   bucket = "sokoly-auth-backup-production";
+  #   credentialsEnvFile = config.sops.secrets."auth-backup-mirror-env".path;
+  # };
 }
